@@ -43,47 +43,26 @@ void DrawTiles(){
     }
 }
 
-
-typedef enum{
+typedef enum {
     OBJECT_EMPTY = 0,
-    OBJECT_ROCK = 1,
-    OBJECT_SUSHI = 2
-}ObjectType;
+    OBJECT_PENGUIN = 1,
+    OBJECT_SUMO = 2,
+    OBJECT_ROCK = 3,
+    OBJECT_SUSHI = 4
+} ObjectType;
 
 ObjectType objectMap[MAP_HEIGHT][MAP_WIDTH] = {
     {0,0,0,0,0,0,0,0,0,0,0,0},
+    {0,1,0,0,0,0,0,0,0,0,0,0},
+    {0,2,0,0,0,3,0,0,0,0,0,0},
+    {0,0,0,0,0,3,0,0,0,0,0,0},
+    {0,0,0,0,0,0,0,3,0,0,0,0},
+    {0,0,0,0,0,3,0,0,0,0,0,0},
     {0,0,0,0,0,0,0,0,0,0,0,0},
-    {0,0,0,0,0,0,0,0,0,0,0,0},
-    {0,0,0,0,0,0,0,0,0,0,0,0},
-    {0,0,0,0,1,0,0,0,0,0,0,0},
-    {0,0,0,0,0,0,0,0,0,0,0,0},
-    {0,0,0,2,0,0,0,0,0,0,0,0},
-    {0,0,0,0,0,0,0,0,0,0,0,0},
+    {0,0,4,0,0,0,0,0,0,0,0,0},
     {0,0,0,0,0,0,0,0,0,0,0,0}
+    
 };
-
-void DrawObjects(){
-    Texture2D texRock = LoadTexture("assets/rock.png");
-    Texture2D texSushi = LoadTexture("assets/sushi_salmon.png");
-
-    for (int y = 0; y < MAP_HEIGHT; y++){
-        for (int x = 0; x < MAP_WIDTH; x++){
-
-            Vector2 pos = { (float)x * TILE_SIZE, (float)y * TILE_SIZE };
-
-            switch (objectMap[y][x]) {
-                case OBJECT_EMPTY: break;
-                case OBJECT_ROCK:  DrawTextureV(texRock, pos, WHITE);  break;
-                case OBJECT_SUSHI:   DrawTextureV(texSushi, pos, WHITE);   break;
-            }
-        }
-    }
-}
-
-typedef enum {
-    CHAR_PENGUIN,
-    CHAR_SUMO
-} CharacterType;
 
 typedef enum {
     DIR_UP,
@@ -92,9 +71,9 @@ typedef enum {
     DIR_RIGHT
 } Direction;
 
-typedef struct Player {
+typedef struct Object {
 
-    CharacterType type;
+    ObjectType type;
 
     // Grid-based position
     int gridX;
@@ -114,29 +93,32 @@ typedef struct Player {
     Direction currentDir;
     int currentFrame;
 
-} Player;
+} Object;
 
-void DrawPlayer(Player *p){
-    DrawTextureV(p->sprites[p->currentDir][p->currentFrame], p->visualPos, WHITE);
+void DrawObject(Object *p){
+    if(p->type == OBJECT_SUMO) DrawTextureV(p->sprites[p->currentDir][p->currentFrame], p->visualPos, WHITE);
+    else DrawTextureV(p->sprites[p->currentDir][0], p->visualPos, WHITE);
 }
 
-int IsWalkable(int x, int y, Player *p) {
+int IsWalkable(int x, int y, Object *p) {
+    //boundary
     if (x < 0 || x >= MAP_WIDTH || y < 0 || y >= MAP_HEIGHT) return 0;
+    //wall
     if(tileMap[y][x] == TILE_WALL) return 0;
     return 1;
 }
 
-int isSlipping(Player *p){
-    return p->type == CHAR_SUMO && tileMap[p->gridY][p->gridX] == TILE_ICE;
+int isSlipping(Object *p){
+    return p->type == OBJECT_SUMO && tileMap[p->gridY][p->gridX] == TILE_ICE;
 }
 
-void HandleInput(Player *p) {
+void HandleInput(Object *p) {
     // Only accept new input if the player isn't currently moving or sliding
     if (p->isMoving) return;
 
     Vector2 dir = { 0, 0 };
 
-    if (p ->type == CHAR_PENGUIN) {
+    if (p ->type == OBJECT_PENGUIN) {
         // Penguin uses WASD
         if (IsKeyDown(KEY_W)){
             dir.y = -1;
@@ -155,7 +137,7 @@ void HandleInput(Player *p) {
             p->currentDir = DIR_RIGHT;
         }
     } 
-    else if (p->type == CHAR_SUMO) {
+    else if (p->type == OBJECT_SUMO) {
         // Sumo uses Arrow Keys
         if (IsKeyDown(KEY_UP)){
             dir.y = -1;
@@ -180,6 +162,12 @@ void HandleInput(Player *p) {
         int targetY = p->gridY + (int)dir.y;
 
         if (IsWalkable(targetX, targetY, p)) {
+
+            //update objectMap
+            objectMap[p->gridY][p->gridX] = OBJECT_EMPTY;
+            objectMap[targetY][targetX] = p->type;
+
+            //proceed with the actual moving
             p->moveDir = dir;
             p->moveProgress = 0.0f;
             p->isMoving = 1;
@@ -187,22 +175,24 @@ void HandleInput(Player *p) {
     }
 }
 
-void UpdatePlayer(Player *p) {
+void UpdateObject(Object *p) {
     if (p->isMoving) {
 
+        //moving logic
         if(isSlipping(p)){
             //make it faster
             p->moveProgress += p->moveSpeed * GetFrameTime() * 1.5;
             p->currentFrame = 0;
         }
-
         else{
             p->moveProgress += p->moveSpeed * GetFrameTime();
-        
-            if (p->moveProgress < 0.5f) {
-                p->currentFrame = 0;
-            } else {
-                p->currentFrame = 1;
+            
+            if(p->type == OBJECT_SUMO){
+                if (p->moveProgress < 0.5f) {
+                    p->currentFrame = 0;
+                } else {
+                    p->currentFrame = 1;
+                }
             }
         }
 
@@ -214,8 +204,8 @@ void UpdatePlayer(Player *p) {
             p->gridX += (int)p->moveDir.x;
             p->gridY += (int)p->moveDir.y;
 
+            //slipping logic
             if (isSlipping(p)) {
-                
                 // Calculate next tile in the SAME direction
                 int nextX = p->gridX + (int)p->moveDir.x;
                 int nextY = p->gridY + (int)p->moveDir.y;
@@ -230,12 +220,13 @@ void UpdatePlayer(Player *p) {
         }
     
         // Calculate visual position
-        // Start Point: Current Grid * Tile Size
-        // Destination: (Current Grid + Direction) * Tile Size
+        //start point
         float startX = p->gridX * TILE_SIZE;
         float startY = p->gridY * TILE_SIZE;
+        //destination point
         float destX = (p->gridX + p->moveDir.x) * TILE_SIZE;
         float destY = (p->gridY + p->moveDir.y) * TILE_SIZE;
+
         
         // "Lerp" moves the visualPos between start and destination based on progress
         p->visualPos.x = startX + (destX - startX) * p->moveProgress;
@@ -248,65 +239,116 @@ void UpdatePlayer(Player *p) {
     }
 }
 
-
 int main(void)
 {
     InitWindow(WINDOW_WIDTH, WINDOW_HEIGHT, "Penguin");
     SetTargetFPS(60);
-    
-    Player penguin = {
-        .gridX = 2, 
-        .gridY = 2, 
-        .visualPos = (Vector2){ 2 * TILE_SIZE, 2 * TILE_SIZE },
-        .type = CHAR_PENGUIN,
-        .moveSpeed = 3.0f,
-        .currentDir = DIR_DOWN,
-        .currentFrame = 0,
-        .sprites[DIR_UP][0]    = LoadTexture("assets/penguin_up.png"),
-        .sprites[DIR_UP][1]    = LoadTexture("assets/penguin_up.png"),
-        .sprites[DIR_DOWN][0]  = LoadTexture("assets/penguin_down.png"),
-        .sprites[DIR_DOWN][1]  = LoadTexture("assets/penguin_down.png"),
-        .sprites[DIR_LEFT][0]  = LoadTexture("assets/penguin_left.png"),
-        .sprites[DIR_LEFT][1]  = LoadTexture("assets/penguin_left.png"),
-        .sprites[DIR_RIGHT][0] = LoadTexture("assets/penguin_right.png"),
-        .sprites[DIR_RIGHT][1] = LoadTexture("assets/penguin_right.png"),
-        .isMoving = 0
 
-    };
-    
-    Player sumo = {
-        .gridX = 5, 
-        .gridY = 2, 
-        .visualPos = (Vector2){ 5 * TILE_SIZE, 2 * TILE_SIZE },
-        .type = CHAR_SUMO,
-        .moveSpeed = 1.0f,
-        .currentDir = DIR_DOWN,
-        .currentFrame = 0,
-        .sprites[DIR_UP][0]    = LoadTexture("assets/sumo_up1.png"),
-        .sprites[DIR_UP][1]    = LoadTexture("assets/sumo_up2.png"),
-        .sprites[DIR_DOWN][0]  = LoadTexture("assets/sumo_down1.png"),
-        .sprites[DIR_DOWN][1]  = LoadTexture("assets/sumo_down2.png"),
-        .sprites[DIR_LEFT][0]  = LoadTexture("assets/sumo_left1.png"),
-        .sprites[DIR_LEFT][1]  = LoadTexture("assets/sumo_left2.png"),
-        .sprites[DIR_RIGHT][0] = LoadTexture("assets/sumo_right1.png"),
-        .sprites[DIR_RIGHT][1] = LoadTexture("assets/sumo_right2.png"),
-        .isMoving = 0
-    };
+    //object counter
+    int ROCK_COUNT = 0, SUSHI_COUNT = 0;
+    for (int y = 0; y < MAP_HEIGHT; y++){
+        for (int x = 0; x < MAP_WIDTH; x++){
+            if(objectMap[y][x] == OBJECT_ROCK) ROCK_COUNT++;
+            if(objectMap[y][x] == OBJECT_SUSHI) SUSHI_COUNT++;
+        }
+    }
+    int TOTAL_COUNT = 2 + ROCK_COUNT + SUSHI_COUNT;    
+
+
+    //object initialization
+    Object objects[TOTAL_COUNT];
+    int ROCK_INDEX = 2, SUSHI_INDEX = ROCK_COUNT + 2;
+    Texture2D texROCK = LoadTexture("assets/rock.png");
+    for (int y = 0; y < MAP_HEIGHT; y++){
+        for (int x = 0; x < MAP_WIDTH; x++){
+            if(objectMap[y][x] == OBJECT_PENGUIN){
+                objects[0] = (Object){
+                    .gridX = x, 
+                    .gridY = y, 
+                    .visualPos = (Vector2){ x * TILE_SIZE, y * TILE_SIZE },
+                    .type = OBJECT_PENGUIN,
+                    .moveSpeed = 3.0f,
+                    .currentDir = DIR_DOWN,
+                    .currentFrame = 0,
+                    .sprites[DIR_UP][0]    = LoadTexture("assets/penguin_up.png"),
+                    .sprites[DIR_DOWN][0]  = LoadTexture("assets/penguin_down.png"),
+                    .sprites[DIR_LEFT][0]  = LoadTexture("assets/penguin_left.png"),
+                    .sprites[DIR_RIGHT][0] = LoadTexture("assets/penguin_right.png"),
+                    .isMoving = 0
+            
+                };
+            }
+            if(objectMap[y][x] == OBJECT_SUMO){
+                objects[1] = (Object){
+                    .gridX = x, 
+                    .gridY = y, 
+                    .visualPos = (Vector2){ x * TILE_SIZE, y * TILE_SIZE },
+                    .type = OBJECT_SUMO,
+                    .moveSpeed = 1.0f,
+                    .currentDir = DIR_DOWN,
+                    .currentFrame = 0,
+                    .sprites[DIR_UP][0]    = LoadTexture("assets/sumo_up1.png"),
+                    .sprites[DIR_UP][1]    = LoadTexture("assets/sumo_up2.png"),
+                    .sprites[DIR_DOWN][0]  = LoadTexture("assets/sumo_down1.png"),
+                    .sprites[DIR_DOWN][1]  = LoadTexture("assets/sumo_down2.png"),
+                    .sprites[DIR_LEFT][0]  = LoadTexture("assets/sumo_left1.png"),
+                    .sprites[DIR_LEFT][1]  = LoadTexture("assets/sumo_left2.png"),
+                    .sprites[DIR_RIGHT][0] = LoadTexture("assets/sumo_right1.png"),
+                    .sprites[DIR_RIGHT][1] = LoadTexture("assets/sumo_right2.png"),
+                    .isMoving = 0
+                };
+            }
+            if(objectMap[y][x] == OBJECT_ROCK){
+                objects[ROCK_INDEX++] = (Object){
+                    .gridX = x, 
+                    .gridY = y, 
+                    .visualPos = (Vector2){ x * TILE_SIZE, y * TILE_SIZE },
+                    .type = OBJECT_ROCK,
+                    .moveSpeed = 1.0f,
+                    .currentDir = DIR_DOWN,
+                    .currentFrame = 0,
+                    .sprites[DIR_DOWN][0]  = texROCK,
+                    .isMoving = 0
+                };
+            }
+
+            if(objectMap[y][x] == OBJECT_SUSHI){
+                Texture2D texSUSHI;
+                if (SUSHI_INDEX == TOTAL_COUNT-1) texSUSHI = LoadTexture("assets/sushi_salmon.png");
+                else texSUSHI = LoadTexture("assets/sushi_shrimp.png");
+                objects[SUSHI_INDEX++] = (Object){
+                    .gridX = x, 
+                    .gridY = y, 
+                    .visualPos = (Vector2){ x * TILE_SIZE, y * TILE_SIZE },
+                    .type = OBJECT_SUSHI,
+                    .moveSpeed = 0.0f,
+                    .currentDir = DIR_DOWN,
+                    .currentFrame = 0,
+                    .sprites[DIR_DOWN][0]  = texSUSHI,
+                    .isMoving = 0
+                };
+            }
+        }
+    }       
 
     while (!WindowShouldClose())
     {
-        HandleInput(&penguin);
-        HandleInput(&sumo);
-        UpdatePlayer(&penguin);
-        UpdatePlayer(&sumo);
+        //penguin and sumo are the only ones that take keyboard inputs
+        HandleInput(&objects[0]);
+        HandleInput(&objects[1]);
+
+        //sushi is static so it doesn't need updates
+        for(int i = 0; i < 2+ROCK_COUNT; i++){
+            UpdateObject(&objects[i]);
+        }
 
         BeginDrawing();
         ClearBackground(BLACK);
         DrawTiles();
-        DrawObjects();
 
-        DrawPlayer(&penguin);
-        DrawPlayer(&sumo);
+        for(int i = 0; i < TOTAL_COUNT; i++){
+            DrawObject(&objects[i]);
+        }
 
         EndDrawing();
     }
