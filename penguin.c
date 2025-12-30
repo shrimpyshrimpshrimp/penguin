@@ -1,6 +1,5 @@
 #include <stdio.h>
 #include <stdlib.h>
-#include <stdbool.h>
 #include <raylib.h>
 
 const int WINDOW_WIDTH = 1280, WINDOW_HEIGHT = 720;
@@ -11,20 +10,75 @@ typedef enum {
     TILE_FLOOR = 0,
     TILE_WALL = 1,
     TILE_ICE = 2,
-    TILE_ROCK = 3
 } TileType;
 
-TileType worldMap[MAP_HEIGHT][MAP_WIDTH] = {
+TileType tileMap[MAP_HEIGHT][MAP_WIDTH] = {
     {1,1,1,1,1,1,1,1,1,1,1,1},
+    {1,0,0,0,0,0,0,0,0,0,2,1},
+    {1,0,0,0,0,0,0,0,0,0,2,1},
+    {1,0,0,0,0,0,0,0,0,0,2,1},
     {1,0,0,0,0,0,0,0,0,0,0,1},
-    {1,0,2,2,2,2,2,2,0,3,0,1},
     {1,0,0,0,0,0,0,0,0,0,0,1},
-    {1,0,0,0,0,0,0,0,0,0,0,1},
-    {1,0,0,0,0,0,0,0,0,0,0,1},
-    {1,0,0,0,0,0,0,0,0,0,0,1},
+    {1,0,0,0,0,0,2,2,2,0,0,1},
     {1,0,0,0,0,0,0,0,0,0,0,1},
     {1,1,1,1,1,1,1,1,1,1,1,1}
 };
+
+void DrawTiles(){
+    Texture2D texFloor = LoadTexture("assets/floor.png");
+    Texture2D texWall  = LoadTexture("assets/wall.png");
+    Texture2D texIce   = LoadTexture("assets/ice.png");
+
+    for (int y = 0; y < MAP_HEIGHT; y++){
+        for (int x = 0; x < MAP_WIDTH; x++){
+
+            Vector2 pos = { (float)x * TILE_SIZE, (float)y * TILE_SIZE };
+
+            switch (tileMap[y][x]) {
+                case TILE_FLOOR: DrawTextureV(texFloor, pos, WHITE); break;
+                case TILE_WALL:  DrawTextureV(texWall, pos, WHITE);  break;
+                case TILE_ICE:   DrawTextureV(texIce, pos, WHITE);   break;
+            }
+        }
+    }
+}
+
+
+typedef enum{
+    OBJECT_EMPTY = 0,
+    OBJECT_ROCK = 1,
+    OBJECT_SUSHI = 2
+}ObjectType;
+
+ObjectType objectMap[MAP_HEIGHT][MAP_WIDTH] = {
+    {0,0,0,0,0,0,0,0,0,0,0,0},
+    {0,0,0,0,0,0,0,0,0,0,0,0},
+    {0,0,0,0,0,0,0,0,0,0,0,0},
+    {0,0,0,0,0,0,0,0,0,0,0,0},
+    {0,0,0,0,1,0,0,0,0,0,0,0},
+    {0,0,0,0,0,0,0,0,0,0,0,0},
+    {0,0,0,2,0,0,0,0,0,0,0,0},
+    {0,0,0,0,0,0,0,0,0,0,0,0},
+    {0,0,0,0,0,0,0,0,0,0,0,0}
+};
+
+void DrawObjects(){
+    Texture2D texRock = LoadTexture("assets/rock.png");
+    Texture2D texSushi = LoadTexture("assets/sushi_salmon.png");
+
+    for (int y = 0; y < MAP_HEIGHT; y++){
+        for (int x = 0; x < MAP_WIDTH; x++){
+
+            Vector2 pos = { (float)x * TILE_SIZE, (float)y * TILE_SIZE };
+
+            switch (objectMap[y][x]) {
+                case OBJECT_EMPTY: break;
+                case OBJECT_ROCK:  DrawTextureV(texRock, pos, WHITE);  break;
+                case OBJECT_SUSHI:   DrawTextureV(texSushi, pos, WHITE);   break;
+            }
+        }
+    }
+}
 
 typedef enum {
     CHAR_PENGUIN,
@@ -50,7 +104,7 @@ typedef struct Player {
     Vector2 visualPos;
     
     // Movement state
-    bool isMoving;
+    int isMoving;
     Vector2 moveDir;
     
     float moveProgress; // 0.0 to 1.0 (used to animate between tiles)
@@ -66,10 +120,14 @@ void DrawPlayer(Player *p){
     DrawTextureV(p->sprites[p->currentDir][p->currentFrame], p->visualPos, WHITE);
 }
 
-bool IsWalkable(int x, int y, Player *p) {
-    if (x < 0 || x >= MAP_WIDTH || y < 0 || y >= MAP_HEIGHT) return false;
-    if (worldMap[y][x] == TILE_WALL) return false;
-    return true;
+int IsWalkable(int x, int y, Player *p) {
+    if (x < 0 || x >= MAP_WIDTH || y < 0 || y >= MAP_HEIGHT) return 0;
+    if(tileMap[y][x] == TILE_WALL) return 0;
+    return 1;
+}
+
+int isSlipping(Player *p){
+    return p->type == CHAR_SUMO && tileMap[p->gridY][p->gridX] == TILE_ICE;
 }
 
 void HandleInput(Player *p) {
@@ -124,29 +182,49 @@ void HandleInput(Player *p) {
         if (IsWalkable(targetX, targetY, p)) {
             p->moveDir = dir;
             p->moveProgress = 0.0f;
-            p->isMoving = true;
+            p->isMoving = 1;
         }
     }
 }
 
 void UpdatePlayer(Player *p) {
     if (p->isMoving) {
-        p->moveProgress += p->moveSpeed * GetFrameTime();
-        
-        //switch between frames for sumo animation
-        if (p->moveProgress > 0.5f) {
-            p->currentFrame = 1;
-        } else {
+
+        if(isSlipping(p)){
+            //make it faster
+            p->moveProgress += p->moveSpeed * GetFrameTime() * 1.5;
             p->currentFrame = 0;
+        }
+
+        else{
+            p->moveProgress += p->moveSpeed * GetFrameTime();
+        
+            if (p->moveProgress < 0.5f) {
+                p->currentFrame = 0;
+            } else {
+                p->currentFrame = 1;
+            }
         }
 
         //for smooth movement
         if (p->moveProgress >= 1.0f) {
             p->moveProgress = 0.0f;
-            p->isMoving = false;
+            p->isMoving = 0;
             
             p->gridX += (int)p->moveDir.x;
             p->gridY += (int)p->moveDir.y;
+
+            if (isSlipping(p)) {
+                
+                // Calculate next tile in the SAME direction
+                int nextX = p->gridX + (int)p->moveDir.x;
+                int nextY = p->gridY + (int)p->moveDir.y;
+
+                // Check if he can slide into it
+                if (IsWalkable(nextX, nextY, p)) {
+                    p->isMoving = 1; // FORCE him to keep moving
+                }
+            }
 
             p->currentFrame = 0;
         }
@@ -181,7 +259,7 @@ int main(void)
         .gridY = 2, 
         .visualPos = (Vector2){ 2 * TILE_SIZE, 2 * TILE_SIZE },
         .type = CHAR_PENGUIN,
-        .moveSpeed = 4.0f,
+        .moveSpeed = 3.0f,
         .currentDir = DIR_DOWN,
         .currentFrame = 0,
         .sprites[DIR_UP][0]    = LoadTexture("assets/penguin_up.png"),
@@ -192,7 +270,7 @@ int main(void)
         .sprites[DIR_LEFT][1]  = LoadTexture("assets/penguin_left.png"),
         .sprites[DIR_RIGHT][0] = LoadTexture("assets/penguin_right.png"),
         .sprites[DIR_RIGHT][1] = LoadTexture("assets/penguin_right.png"),
-        .isMoving = false
+        .isMoving = 0
 
     };
     
@@ -212,7 +290,7 @@ int main(void)
         .sprites[DIR_LEFT][1]  = LoadTexture("assets/sumo_left2.png"),
         .sprites[DIR_RIGHT][0] = LoadTexture("assets/sumo_right1.png"),
         .sprites[DIR_RIGHT][1] = LoadTexture("assets/sumo_right2.png"),
-        .isMoving = false
+        .isMoving = 0
     };
 
     while (!WindowShouldClose())
@@ -224,6 +302,8 @@ int main(void)
 
         BeginDrawing();
         ClearBackground(BLACK);
+        DrawTiles();
+        DrawObjects();
 
         DrawPlayer(&penguin);
         DrawPlayer(&sumo);
