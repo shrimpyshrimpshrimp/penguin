@@ -7,16 +7,23 @@ const int TILE_SIZE = 32;
 const int MAP_WIDTH = 12, MAP_HEIGHT = 9;
 
 typedef enum {
+    STATE_HOME,
+    STATE_PLAYING,
+    STATE_WIN
+}GameState;
+
+typedef enum {
     TILE_FLOOR = 0,
     TILE_WALL = 1,
     TILE_ICE = 2,
+    TILE_WATER = 3
 } TileType;
 
 TileType tileMap[MAP_HEIGHT][MAP_WIDTH] = {
     {1,1,1,1,1,1,1,1,1,1,1,1},
     {1,0,0,0,0,0,0,0,0,0,2,1},
-    {1,0,0,0,0,0,0,0,0,0,2,1},
-    {1,0,0,0,0,0,0,0,0,0,2,1},
+    {1,0,0,0,3,1,3,0,0,0,2,1},
+    {1,0,0,0,3,0,0,0,0,0,2,1},
     {1,0,0,0,0,0,0,0,0,0,0,1},
     {1,0,0,0,0,0,0,0,0,0,0,1},
     {1,0,0,0,0,0,2,2,2,0,0,1},
@@ -24,7 +31,7 @@ TileType tileMap[MAP_HEIGHT][MAP_WIDTH] = {
     {1,1,1,1,1,1,1,1,1,1,1,1}
 };
 
-void DrawTiles(Texture2D texFloor, Texture2D texWall, Texture2D texIce){
+void DrawTiles(Texture2D texFloor, Texture2D texWall, Texture2D texIce, Texture2D texWater){
 
     for (int y = 0; y < MAP_HEIGHT; y++){
         for (int x = 0; x < MAP_WIDTH; x++){
@@ -35,6 +42,7 @@ void DrawTiles(Texture2D texFloor, Texture2D texWall, Texture2D texIce){
                 case TILE_FLOOR: DrawTextureV(texFloor, pos, WHITE); break;
                 case TILE_WALL:  DrawTextureV(texWall, pos, WHITE);  break;
                 case TILE_ICE:   DrawTextureV(texIce, pos, WHITE);   break;
+                case TILE_WATER: DrawTextureV(texWater, pos, WHITE); break;
             }
         }
     }
@@ -51,10 +59,10 @@ typedef enum {
 ObjectType objectMap[MAP_HEIGHT][MAP_WIDTH] = {
     {0,0,0,0,0,0,0,0,0,0,0,0},
     {0,1,0,0,0,0,0,0,0,0,0,0},
-    {0,2,0,0,0,3,0,0,0,0,0,0},
-    {0,0,0,0,0,3,0,0,0,0,0,0},
-    {0,0,0,0,0,0,0,3,0,0,0,0},
-    {0,0,0,0,0,3,0,0,0,0,0,0},
+    {0,2,0,0,0,0,0,0,0,0,0,0},
+    {0,0,0,0,0,0,0,0,0,0,0,0},
+    {0,0,0,0,0,0,0,0,0,0,0,0},
+    {0,0,0,0,0,3,3,0,0,0,0,0},
     {0,0,0,0,0,0,0,0,0,0,0,0},
     {0,0,4,0,0,0,0,0,0,0,0,0},
     {0,0,0,0,0,0,0,0,0,0,0,0}
@@ -81,6 +89,7 @@ typedef struct Object {
     
     // Movement state
     int isMoving;
+    int isDiving;
     Vector2 moveDir;
     
     float moveProgress; // 0.0 to 1.0 (used to animate between tiles)
@@ -94,7 +103,8 @@ typedef struct Object {
 
 void DrawObject(Object *p){
     if(p->type == OBJECT_SUMO) DrawTextureV(p->sprites[p->currentDir][p->currentFrame], p->visualPos, WHITE);
-    else DrawTextureV(p->sprites[p->currentDir][0], p->visualPos, WHITE);
+    else if(p->type == OBJECT_PENGUIN) DrawTextureV(p->sprites[p->currentDir][p->isDiving], p->visualPos, WHITE);
+    else DrawTextureV(p->sprites[DIR_DOWN][0], p->visualPos, WHITE);
 }
 
 Object* GetObjectAt(int x, int y, Object* allObjects, int count) {
@@ -106,16 +116,22 @@ Object* GetObjectAt(int x, int y, Object* allObjects, int count) {
     return NULL;
 }
 
-int IsWalkable(int x, int y, Object *p) {
+int isWalkable(int x, int y, Object *p) {
     //boundary
     if (x < 0 || x >= MAP_WIDTH || y < 0 || y >= MAP_HEIGHT) return 0;
-    //wall
-    if(tileMap[y][x] == TILE_WALL) return 0;
+    //other object
     if(objectMap[y][x] != OBJECT_EMPTY) return 0;
+    //wall(penguin can dive under wall)
+    if(tileMap[y][x] == TILE_WALL){
+        if(p->isDiving) return 1;
+        else return 0;
+    }
+    //water
+    if(p->type != OBJECT_PENGUIN && tileMap[y][x] == TILE_WATER) return 0;
     return 1;
 }
 
-int IsSlipping(Object *p){
+int isSlipping(Object *p){
     if (p->gridX < 0 || p->gridX >= MAP_WIDTH || p->gridY < 0 || p->gridY >= MAP_HEIGHT) return 0;
 
     return (p->type == OBJECT_SUMO || p->type == OBJECT_ROCK) && tileMap[p->gridY][p->gridX] == TILE_ICE;
@@ -158,7 +174,7 @@ void PushRocks(int currentX, int currentY, Vector2 dir, int goalX, int goalY, Ob
     return PushRocks(currentX - dir.x, currentY - dir.y, dir, goalX, goalY, allObjects, count);
 }
 
-void HandleInput(Object *p, Object allObjects[], int count) {
+void HandleInput(Object *p, Object allObjects[], int count, int *win) {
     // Only accept new input if the player isn't currently moving or sliding
     if (p->isMoving) return;
 
@@ -207,7 +223,18 @@ void HandleInput(Object *p, Object allObjects[], int count) {
         int targetX = p->gridX + (int)dir.x;
         int targetY = p->gridY + (int)dir.y;
 
-        if (IsWalkable(targetX, targetY, p)) {
+        if (isWalkable(targetX, targetY, p)) {
+            if(p->type == OBJECT_PENGUIN){
+                if((tileMap[p->gridY][p->gridX] ==  TILE_FLOOR || tileMap[p->gridY][p->gridX] ==  TILE_ICE)
+                    && tileMap[targetY][targetX] == TILE_WATER){
+                    p->isDiving = 1;
+                }
+
+                if(tileMap[p->gridY][p->gridX] ==  TILE_WATER &&
+                (tileMap[targetY][targetX] ==  TILE_FLOOR || tileMap[targetY][targetX] ==  TILE_ICE)){
+                p->isDiving = 0;
+            }
+            }
 
             //update objectMap
             objectMap[p->gridY][p->gridX] = OBJECT_EMPTY;
@@ -220,7 +247,9 @@ void HandleInput(Object *p, Object allObjects[], int count) {
         }
 
         else{
-            if(p->type == OBJECT_SUMO && objectMap[targetY][targetX] == OBJECT_ROCK){
+            if(p->type == OBJECT_SUMO
+                && objectMap[targetY][targetX] == OBJECT_ROCK
+                && tileMap[p->gridY][p->gridX] != TILE_ICE){
                 int EndRockX, EndRockY;
                 if(CanPush(targetX, targetY, dir, &EndRockX, &EndRockY)){
                     PushRocks(EndRockX, EndRockY, dir, p->gridX, p->gridY, allObjects, count);
@@ -234,6 +263,22 @@ void HandleInput(Object *p, Object allObjects[], int count) {
                     p->isMoving = 1;
                 }
             }
+
+            if(p->type != OBJECT_ROCK && objectMap[targetY][targetX] == OBJECT_SUSHI){
+                (*win)++;
+
+                Object *targetSushi = GetObjectAt(targetX, targetY, allObjects, count);
+                targetSushi->type = OBJECT_EMPTY;
+
+                //update objectMap
+                objectMap[p->gridY][p->gridX] = OBJECT_EMPTY;
+                objectMap[targetY][targetX] = p->type;
+
+                //proceed with the actual moving
+                p->moveDir = dir;
+                p->moveProgress = 0.0f;
+                p->isMoving = 1;
+            }
         }
 
 
@@ -244,7 +289,7 @@ void UpdateObject(Object *p) {
     if (p->isMoving) {
 
         //moving logic
-        if(IsSlipping(p)){
+        if(isSlipping(p)){
             //make it faster
             p->moveProgress += p->moveSpeed * GetFrameTime() * 1.5;
             p->currentFrame = 0;
@@ -270,17 +315,20 @@ void UpdateObject(Object *p) {
             p->gridY += (int)p->moveDir.y;
 
             //slipping logic
-            if (IsSlipping(p)) {
+            if (isSlipping(p)) {
                 // Calculate next tile in the SAME direction
                 int nextX = p->gridX + (int)p->moveDir.x;
                 int nextY = p->gridY + (int)p->moveDir.y;
 
                 // Check if he can slide into it
-                if (IsWalkable(nextX, nextY, p)) {
+                if (isWalkable(nextX, nextY, p)) {
 
                     objectMap[p->gridY][p->gridX] = OBJECT_EMPTY;
                     
                     p->isMoving = 1; // FORCE him to keep moving
+                }
+                else{
+                    objectMap[p->gridY][p->gridX] = p->type;
                 }
             }
             else{
@@ -319,6 +367,7 @@ int main(void)
     Texture2D texFloor = LoadTexture("assets/floor.png");
     Texture2D texWall  = LoadTexture("assets/wall.png");
     Texture2D texIce   = LoadTexture("assets/ice.png");
+    Texture2D texWater = LoadTexture("assets/water.png");
 
     //object counter
     int ROCK_COUNT = 0, SUSHI_COUNT = 0;
@@ -350,11 +399,15 @@ int main(void)
                     .currentDir = DIR_DOWN,
                     .currentFrame = 0,
                     .sprites[DIR_UP][0]    = LoadTexture("assets/penguin_up.png"),
+                    .sprites[DIR_UP][1]    = LoadTexture("assets/penguin_diving.png"),
                     .sprites[DIR_DOWN][0]  = LoadTexture("assets/penguin_down.png"),
+                    .sprites[DIR_DOWN][1]    = LoadTexture("assets/penguin_diving.png"),
                     .sprites[DIR_LEFT][0]  = LoadTexture("assets/penguin_left.png"),
+                    .sprites[DIR_LEFT][1]    = LoadTexture("assets/penguin_diving.png"),
                     .sprites[DIR_RIGHT][0] = LoadTexture("assets/penguin_right.png"),
-                    .isMoving = 0
-            
+                    .sprites[DIR_RIGHT][1]    = LoadTexture("assets/penguin_diving.png"),
+                    .isMoving = 0,
+                    .isDiving = 0
                 };
             }
             if(objectMap[y][x] == OBJECT_SUMO){
@@ -374,7 +427,8 @@ int main(void)
                     .sprites[DIR_LEFT][1]  = LoadTexture("assets/sumo_left2.png"),
                     .sprites[DIR_RIGHT][0] = LoadTexture("assets/sumo_right1.png"),
                     .sprites[DIR_RIGHT][1] = LoadTexture("assets/sumo_right2.png"),
-                    .isMoving = 0
+                    .isMoving = 0,
+                    .isDiving = 0
                 };
             }
             if(objectMap[y][x] == OBJECT_ROCK){
@@ -387,7 +441,8 @@ int main(void)
                     .currentDir = DIR_DOWN,
                     .currentFrame = 0,
                     .sprites[DIR_DOWN][0]  = texRock,
-                    .isMoving = 0
+                    .isMoving = 0,
+                    .isDiving = 0
                 };
             }
 
@@ -400,7 +455,8 @@ int main(void)
                     .moveSpeed = 0.0f,
                     .currentDir = DIR_DOWN,
                     .currentFrame = 0,
-                    .isMoving = 0
+                    .isMoving = 0,
+                    .isDiving = 0
                 };
                 if (SUSHI_INDEX == TOTAL_COUNT-1) objects[SUSHI_INDEX].sprites[DIR_DOWN][0]  = texSushi[0];
                 else objects[SUSHI_INDEX].sprites[DIR_DOWN][0] = texSushi[1];
@@ -409,26 +465,52 @@ int main(void)
         }
     }       
 
+
+    //switch between screens
+    GameState state = STATE_PLAYING;
+
+    //win condition
+    int win = 0;
+
     while (!WindowShouldClose())
     {
-        //penguin and sumo are the only ones that take keyboard inputs
-        HandleInput(&objects[0], objects, TOTAL_COUNT);
-        HandleInput(&objects[1], objects, TOTAL_COUNT);
+        if (state == STATE_PLAYING){
+            //check win
+            if (win == SUSHI_COUNT) state = STATE_WIN;
 
-        //sushi is static so it doesn't need updates
-        for(int i = 0; i < 2+ROCK_COUNT; i++){
-            UpdateObject(&objects[i]);
+            //penguin and sumo are the only ones that take keyboard inputs
+            HandleInput(&objects[0], objects, TOTAL_COUNT, &win);
+            HandleInput(&objects[1], objects, TOTAL_COUNT, &win);
+
+            //sushi is static so it doesn't need updates
+            for(int i = 0; i < 2+ROCK_COUNT; i++){
+                UpdateObject(&objects[i]);
+            }
+
+            BeginDrawing();
+            ClearBackground(BLACK);
+            DrawTiles(texFloor, texWall, texIce, texWater);
+
+            for(int i = 0; i < TOTAL_COUNT; i++){
+                DrawObject(&objects[i]);
+            }
+
+            EndDrawing();
         }
 
-        BeginDrawing();
-        ClearBackground(BLACK);
-        DrawTiles(texFloor, texWall, texIce);
+        else if (state == STATE_WIN){
+            BeginDrawing();
+            ClearBackground(BLACK);
+            DrawTiles(texFloor, texWall, texIce, texWater);
 
-        for(int i = 0; i < TOTAL_COUNT; i++){
-            DrawObject(&objects[i]);
+            for(int i = 0; i < TOTAL_COUNT; i++){
+                DrawObject(&objects[i]);
+            }
+            
+            DrawText("YOU WIN", MAP_WIDTH/2*TILE_SIZE, MAP_HEIGHT/2*TILE_SIZE,10, RED);
+
+            EndDrawing();
         }
-
-        EndDrawing();
     }
     CloseWindow();
     return 0;
