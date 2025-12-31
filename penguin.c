@@ -26,7 +26,7 @@ TileType tileMap[MAP_HEIGHT][MAP_WIDTH] = {
     {1,0,0,0,3,0,0,0,0,0,2,1},
     {1,0,0,0,0,0,0,0,0,0,0,1},
     {1,0,0,0,0,0,0,0,0,0,0,1},
-    {1,0,0,0,0,0,2,2,2,0,0,1},
+    {1,0,0,0,0,0,2,2,2,3,0,1},
     {1,0,0,0,0,0,0,0,0,0,0,1},
     {1,1,1,1,1,1,1,1,1,1,1,1}
 };
@@ -126,6 +126,8 @@ int isWalkable(int x, int y, Object *p) {
         if(p->isDiving) return 1;
         else return 0;
     }
+    if(tileMap[p->gridY][p->gridX] == TILE_WALL && tileMap[y][x] != TILE_WATER) return 0;
+
     //water
     if(p->type != OBJECT_PENGUIN && tileMap[y][x] == TILE_WATER) return 0;
     return 1;
