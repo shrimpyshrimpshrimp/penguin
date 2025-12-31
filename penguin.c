@@ -9,7 +9,7 @@ void DrawStartButton(){
 }
 
 void LoadLevel(Level *lvl,int idx,Texture2D texPenguin[5],
-    Texture2D texSumo[8], Texture2D texRock, Texture2D texSushi[2]) {
+    Texture2D texSumo[8], Texture2D texRock, Texture2D texSushi[2], Texture2D texSnow) {
     //reset
     memset(lvl, 0, sizeof(Level));
     lvl->currentLevelIndex = idx;
@@ -23,24 +23,26 @@ void LoadLevel(Level *lvl,int idx,Texture2D texPenguin[5],
     
 
     //object counter
-    int ROCK_COUNT = 0, SUSHI_COUNT = 0;
+    int ROCK_COUNT = 0, SUSHI_COUNT = 0, SNOW_COUNT = 0;
     for (int y = 0; y < MAP_HEIGHT; y++) {
         for (int x = 0; x < MAP_WIDTH; x++) {
             if (lvl->objectMap[y][x] == OBJECT_ROCK)  ROCK_COUNT++;
             if (lvl->objectMap[y][x] == OBJECT_SUSHI) SUSHI_COUNT++;
+            if (lvl->objectMap[y][x] == OBJECT_SUSHI) SNOW_COUNT++;
         }
     }
 
     lvl->RockCount  = ROCK_COUNT;
     lvl->SushiCount = SUSHI_COUNT;
+    lvl->SnowCount = SNOW_COUNT;
 
-    int TOTAL_COUNT = 2 + ROCK_COUNT + SUSHI_COUNT;
+    int TOTAL_COUNT = 2 + ROCK_COUNT + SUSHI_COUNT + SNOW_COUNT;
     lvl->TotalCount = TOTAL_COUNT;
 
 
     //initialize objects
     lvl->objects = malloc(sizeof(Object) * TOTAL_COUNT);
-    int ROCK_INDEX = 2, SUSHI_INDEX = ROCK_COUNT + 2;
+    int ROCK_INDEX = 2, SNOW_INDEX = ROCK_COUNT + 2, SUSHI_INDEX = SNOW_INDEX + SNOW_COUNT;
 
     for (int y = 0; y < MAP_HEIGHT; y++){
         for (int x = 0; x < MAP_WIDTH; x++){
@@ -101,6 +103,21 @@ void LoadLevel(Level *lvl,int idx,Texture2D texPenguin[5],
                 };
             }
 
+            if(lvl->objectMap[y][x] == OBJECT_SNOW){
+                lvl->objects[SNOW_INDEX++] = (Object){
+                    .gridX = x, 
+                    .gridY = y, 
+                    .visualPos = (Vector2){ x * TILE_SIZE, y * TILE_SIZE },
+                    .type = OBJECT_SNOW,
+                    .moveSpeed = 0.0f,
+                    .currentDir = DIR_DOWN,
+                    .currentFrame = 0,
+                    .sprites[DIR_DOWN][0]  = texSnow,
+                    .isMoving = 0,
+                    .isDiving = 0
+                };
+            }
+
             if(lvl->objectMap[y][x] == OBJECT_SUSHI){
                 lvl->objects[SUSHI_INDEX] = (Object){
                     .gridX = x, 
@@ -129,12 +146,12 @@ void UnloadLevel(Level *lvl) {
 }
 
 void RestartLevel(Level *lvl, Texture2D texPenguin[5],
-    Texture2D texSumo[8], Texture2D texRock, Texture2D texSushi[2]) {
+    Texture2D texSumo[8], Texture2D texRock, Texture2D texSushi[2], Texture2D texSnow) {
     int idx = lvl->currentLevelIndex;
 
     UnloadLevel(lvl);
 
-    LoadLevel(lvl, idx, texPenguin, texSumo, texRock, texSushi);
+    LoadLevel(lvl, idx, texPenguin, texSumo, texRock, texSushi, texSnow);
 }
 
 void DrawTiles(Level *lvl, Texture2D texFloor, Texture2D texWall, Texture2D texIce, Texture2D texWater){
@@ -179,10 +196,11 @@ int isWalkable(Level *lvl, int x, int y, Object *p) {
         if(p->isDiving) return 1;
         else return 0;
     }
-    if(lvl->tileMap[p->gridY][p->gridX] == TILE_WALL && lvl->tileMap[y][x] != TILE_WATER) return 0;
 
     //water
     if(p->type != OBJECT_PENGUIN && lvl->tileMap[y][x] == TILE_WATER) return 0;
+    if(lvl->tileMap[p->gridY][p->gridX] == TILE_WALL && lvl->tileMap[y][x] != TILE_WATER) return 0;
+
     return 1;
 }
 
@@ -205,6 +223,8 @@ int CanPush(Level *lvl, int currentX, int currentY, Vector2 dir, int *EndRockX, 
     if (lvl->tileMap[nextY][nextX] == TILE_WATER) return 0;
     if (lvl->objectMap[nextY][nextX] == OBJECT_PENGUIN) return 0;
     if (lvl->objectMap[nextY][nextX] == OBJECT_SUSHI) return 0;
+    if (lvl->objectMap[nextY][nextX] == OBJECT_SNOW) return 0;
+
     *EndRockX = currentX;
     *EndRockY = currentY;
     return 1;
@@ -335,6 +355,21 @@ void HandleInput(Level *lvl, Object *p) {
                 p->moveProgress = 0.0f;
                 p->isMoving = 1;
             }
+
+            if(p->type == OBJECT_PENGUIN && lvl->objectMap[targetY][targetX] == OBJECT_SNOW){
+                
+                Object *targetSnow = GetObjectAt(lvl, targetX, targetY);
+                targetSnow->type = OBJECT_EMPTY;
+
+                //update objectMap
+                lvl->objectMap[p->gridY][p->gridX] = OBJECT_EMPTY;
+                lvl->objectMap[targetY][targetX] = p->type;
+
+                //proceed with the actual moving
+                p->moveDir = dir;
+                p->moveProgress = 0.0f;
+                p->isMoving = 1;
+            }
         }
 
 
@@ -446,6 +481,7 @@ int main(void)
         LoadTexture("assets/sushi_salmon.png"),
         LoadTexture("assets/sushi_shrimp.png")
     };
+    Texture2D texSnow = LoadTexture("assets/snow.png");
 
     //current level. where we actually play
     Level level = {0};  
@@ -477,7 +513,7 @@ int main(void)
 
             case STATE_HOME:{
                 if (IsKeyPressed(KEY_ENTER)) {
-                    LoadLevel(&level, 0, texPenguin, texSumo, texRock, texSushi);
+                    LoadLevel(&level, 0, texPenguin, texSumo, texRock, texSushi, texSnow);
                     state = STATE_PLAYING;
                 }
             } break;
@@ -485,7 +521,7 @@ int main(void)
             case STATE_PLAYING:{
                 //taskbar logic
                 if(IsKeyPressed(KEY_R)){
-                    RestartLevel(&level, texPenguin, texSumo, texRock, texSushi);
+                    RestartLevel(&level, texPenguin, texSumo, texRock, texSushi, texSnow);
                 }
                 if (IsKeyPressed(KEY_ENTER)) {
                     UnloadLevel(&level);
@@ -530,7 +566,7 @@ int main(void)
             case STATE_WIN:{
                 //taskbar logic
                 if(IsKeyPressed(KEY_R)){
-                    RestartLevel(&level,texPenguin, texSumo, texRock, texSushi);
+                    RestartLevel(&level,texPenguin, texSumo, texRock, texSushi, texSnow);
                     state = STATE_PLAYING;
 
                 }

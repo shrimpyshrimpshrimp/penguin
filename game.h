@@ -30,7 +30,8 @@ typedef enum {
     OBJECT_PENGUIN = 1,
     OBJECT_SUMO = 2,
     OBJECT_ROCK = 3,
-    OBJECT_SUSHI = 4
+    OBJECT_SUSHI = 4,
+    OBJECT_SNOW = 5
 } ObjectType;
 
 typedef enum {
@@ -72,7 +73,7 @@ typedef struct {
     ObjectType objectMap[MAP_HEIGHT][MAP_WIDTH];
 
     Object *objects;
-    int RockCount, SushiCount, TotalCount;
+    int RockCount, SushiCount, SnowCount, TotalCount;
 
     int win;
 
