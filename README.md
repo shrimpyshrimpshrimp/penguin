@@ -7,7 +7,7 @@ made with raylib.
 compile like this:
 
 Linux:
-gcc penguin.c -lraylib -lGL -lm -lpthread -ldl -lrt -lX11
+gcc main.c levels.c -o penguin -lraylib -lGL -lm -lpthread -ldl -lrt -lX11
 
 Mac:
-gcc penguin.c -o penguin $(pkg-config --cflags --libs raylib)
+gcc penguin.c levels.c -o penguin $(pkg-config --cflags --libs raylib)
