@@ -116,6 +116,8 @@ int IsWalkable(int x, int y, Object *p) {
 }
 
 int IsSlipping(Object *p){
+    if (p->gridX < 0 || p->gridX >= MAP_WIDTH || p->gridY < 0 || p->gridY >= MAP_HEIGHT) return 0;
+
     return (p->type == OBJECT_SUMO || p->type == OBJECT_ROCK) && tileMap[p->gridY][p->gridX] == TILE_ICE;
 }
 
@@ -141,14 +143,17 @@ void PushRocks(int currentX, int currentY, Vector2 dir, int goalX, int goalY, Ob
 
     Object *targetRock = GetObjectAt(currentX, currentY, allObjects, count);
 
-    //update objectMap
-    objectMap[currentY][currentX] = OBJECT_EMPTY;
-    objectMap[currentY + (int)dir.y][currentX + (int)dir.x] = OBJECT_ROCK;
+    if(targetRock != NULL && !targetRock->isMoving){
+        //update objectMap
+        objectMap[currentY][currentX] = OBJECT_EMPTY;
+        objectMap[currentY + (int)dir.y][currentX + (int)dir.x] = OBJECT_ROCK;
 
-    //proceed with the actual moving
-    targetRock->moveDir = dir;
-    targetRock->moveProgress = 0.0f;
-    targetRock->isMoving = 1;
+        //proceed with the actual moving
+        targetRock->moveDir = dir;
+        targetRock->moveProgress = 0.0f;
+        targetRock->isMoving = 1;
+    }
+
 
     return PushRocks(currentX - dir.x, currentY - dir.y, dir, goalX, goalY, allObjects, count);
 }
@@ -272,8 +277,14 @@ void UpdateObject(Object *p) {
 
                 // Check if he can slide into it
                 if (IsWalkable(nextX, nextY, p)) {
+
+                    objectMap[p->gridY][p->gridX] = OBJECT_EMPTY;
+                    
                     p->isMoving = 1; // FORCE him to keep moving
                 }
+            }
+            else{
+                objectMap[p->gridY][p->gridX] = p->type;
             }
 
             p->currentFrame = 0;
@@ -393,7 +404,7 @@ int main(void)
                 };
                 if (SUSHI_INDEX == TOTAL_COUNT-1) objects[SUSHI_INDEX].sprites[DIR_DOWN][0]  = texSushi[0];
                 else objects[SUSHI_INDEX].sprites[DIR_DOWN][0] = texSushi[1];
-                SUSHI_COUNT++;
+                SUSHI_INDEX++;
             }
         }
     }       
