@@ -58,7 +58,7 @@ typedef enum {
 
 ObjectType objectMap[MAP_HEIGHT][MAP_WIDTH] = {
     {0,0,0,0,0,0,0,0,0,0,0,0},
-    {0,1,0,0,0,0,0,0,0,0,0,0},
+    {0,1,0,0,0,0,0,0,0,4,0,0},
     {0,2,0,0,0,0,0,0,0,0,0,0},
     {0,0,0,0,0,0,0,0,0,0,0,0},
     {0,0,0,0,0,0,0,0,0,0,0,0},
@@ -104,7 +104,7 @@ typedef struct Object {
 void DrawObject(Object *p){
     if(p->type == OBJECT_SUMO) DrawTextureV(p->sprites[p->currentDir][p->currentFrame], p->visualPos, WHITE);
     else if(p->type == OBJECT_PENGUIN) DrawTextureV(p->sprites[p->currentDir][p->isDiving], p->visualPos, WHITE);
-    else DrawTextureV(p->sprites[DIR_DOWN][0], p->visualPos, WHITE);
+    else if(p->type != OBJECT_EMPTY) DrawTextureV(p->sprites[DIR_DOWN][0], p->visualPos, WHITE);
 }
 
 Object* GetObjectAt(int x, int y, Object* allObjects, int count) {
