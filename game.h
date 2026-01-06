@@ -3,8 +3,8 @@
 
 #include <raylib.h>
 
-#define WINDOW_WIDTH 320
-#define WINDOW_HEIGHT 384
+#define WINDOW_WIDTH 670 //320*2+10*3
+#define WINDOW_HEIGHT 404 //320+10*2+64
 #define TILE_SIZE 32
 #define MAP_WIDTH 20
 #define MAP_HEIGHT 20

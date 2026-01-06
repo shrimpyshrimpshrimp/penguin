@@ -28,7 +28,7 @@ void LoadLevel(Level *lvl,int idx,Texture2D texPenguin[5],
         for (int x = 0; x < MAP_WIDTH; x++) {
             if (lvl->objectMap[y][x] == OBJECT_ROCK)  ROCK_COUNT++;
             if (lvl->objectMap[y][x] == OBJECT_SUSHI) SUSHI_COUNT++;
-            if (lvl->objectMap[y][x] == OBJECT_SUSHI) SNOW_COUNT++;
+            if (lvl->objectMap[y][x] == OBJECT_SNOW) SNOW_COUNT++;
         }
     }
 
@@ -175,6 +175,18 @@ void DrawObject(Object *p){
     if(p->type == OBJECT_SUMO) DrawTextureV(p->sprites[p->currentDir][p->currentFrame], p->visualPos, WHITE);
     else if(p->type == OBJECT_PENGUIN) DrawTextureV(p->sprites[p->currentDir][p->isDiving], p->visualPos, WHITE);
     else if(p->type != OBJECT_EMPTY) DrawTextureV(p->sprites[DIR_DOWN][0], p->visualPos, WHITE);
+}
+
+void ClampCamera(Camera2D *cam, Vector2 targetPos, int mapW, int mapH, int viewW, int viewH) {
+    cam->target = targetPos;
+    
+    // Left/Top
+    if (cam->target.x < viewW/2.0f) cam->target.x = viewW/2.0f;
+    if (cam->target.y < viewH/2.0f) cam->target.y = viewH/2.0f;
+    
+    // Right/Bottom
+    if (cam->target.x > mapW - viewW/2.0f) cam->target.x = mapW - viewW/2.0f;
+    if (cam->target.y > mapH - viewH/2.0f) cam->target.y = mapH - viewH/2.0f;
 }
 
 Object* GetObjectAt(Level *lvl, int x, int y) {
@@ -490,16 +502,26 @@ int main(void)
     //switch between screens
     GameState state = STATE_START;
 
-    //initialize camera
-    int gameViewHeight = WINDOW_HEIGHT - taskbarHeight;
-    Camera2D camera = { 0 };
-    camera.target = (Vector2){ 0, 0 };
-    camera.offset = (Vector2){ WINDOW_WIDTH/2.0f, gameViewHeight/2.0f };
-    camera.rotation = 0.0f;
-    camera.zoom = 1.0f;
 
-    //for changing camera perspective
-    int cameraFocusIndex = 0; // 0 for Penguin, 1 for Sumo
+    int gameViewHeight = WINDOW_HEIGHT - taskbarHeight;
+    
+    int bordersize = 10;
+
+    int screenWidth = (WINDOW_WIDTH - bordersize*3)/2;
+    int screenHeight = gameViewHeight - bordersize*2;
+
+    //initialize screen
+    RenderTexture2D screenPenguin = LoadRenderTexture(screenWidth, screenHeight);
+    RenderTexture2D screenSumo    = LoadRenderTexture(screenWidth, screenHeight);
+
+    //initialize camera
+    Camera2D camPenguin = { 0 };
+    camPenguin.zoom = 1.0f;
+    camPenguin.offset = (Vector2){ (screenWidth / 2.0f), screenHeight / 2.0f };
+    
+    Camera2D camSumo = { 0 };
+    camSumo.zoom = 1.0f;
+    camSumo.offset = (Vector2){ (screenWidth / 2.0f), screenHeight / 2.0f };
 
     while (!WindowShouldClose())
     {   
@@ -542,25 +564,11 @@ int main(void)
                     UpdateObject(&level, &level.objects[i]);
                 }
 
-                //camera perspective
-                if (IsKeyPressed(KEY_ONE)) cameraFocusIndex = 0;
-                if (IsKeyPressed(KEY_TWO)) cameraFocusIndex = 1;
-                camera.target = level.objects[cameraFocusIndex].visualPos;
-
-                // Limit Left/Top
-                if (camera.target.x < WINDOW_WIDTH/2) camera.target.x = gameViewHeight/2;
-                if (camera.target.y < gameViewHeight/2) camera.target.y = gameViewHeight/2;
-
-                // Limit Right/Bottom
-                int mapPixelWidth = MAP_WIDTH * TILE_SIZE;
-                int mapPixelHeight = MAP_HEIGHT * TILE_SIZE;
-
-                if (camera.target.x > mapPixelWidth - WINDOW_WIDTH/2) {
-                    camera.target.x = mapPixelWidth - WINDOW_WIDTH/2;
-                }
-                if (camera.target.y > mapPixelHeight - gameViewHeight/2) {
-                    camera.target.y = mapPixelHeight - gameViewHeight/2;
-                }
+                // --- Camera Clamp for Penguin ---
+                int maxPixelWidth = screenWidth * TILE_SIZE;
+                int maxPixelHeight = screenHeight * TILE_SIZE;
+                ClampCamera(&camPenguin, level.objects[0].visualPos, maxPixelWidth, maxPixelHeight, screenWidth, screenHeight);
+                ClampCamera(&camSumo, level.objects[1].visualPos, maxPixelWidth, maxPixelHeight, screenWidth, screenHeight);
             } break;
 
             case STATE_WIN:{
@@ -568,7 +576,6 @@ int main(void)
                 if(IsKeyPressed(KEY_R)){
                     RestartLevel(&level,texPenguin, texSumo, texRock, texSushi, texSnow);
                     state = STATE_PLAYING;
-
                 }
                 if (IsKeyPressed(KEY_ENTER)) {
                     UnloadLevel(&level);
@@ -591,23 +598,43 @@ int main(void)
             EndDrawing();
         }
         else if (state == STATE_PLAYING || state == STATE_WIN){
+            BeginTextureMode(screenPenguin);
+                ClearBackground(BLACK);
+                BeginMode2D(camPenguin);
+                    DrawTiles(&level, texFloor, texWall, texIce, texWater);
+                    for(int i = 0; i < level.TotalCount; i++) DrawObject(&level.objects[i]);
+                EndMode2D();
+            EndTextureMode();
+
+            // --- 2. Draw Sumo's Side ---
+            BeginTextureMode(screenSumo);
+                ClearBackground(BLACK);
+                BeginMode2D(camSumo);
+                    DrawTiles(&level, texFloor, texWall, texIce, texWater);
+                    for(int i = 0; i < level.TotalCount; i++) DrawObject(&level.objects[i]);
+                EndMode2D();
+            EndTextureMode();
+
             BeginDrawing();
-            ClearBackground(BLACK);
+                ClearBackground(DARKGRAY);
+        
+                // Draw Penguin (Start after the first border)
+                DrawTextureRec(screenPenguin.texture, 
+                    (Rectangle){ 0, 0, (float)screenWidth, (float)-screenHeight }, 
+                    (Vector2){ (float)bordersize, (float)bordersize }, WHITE);
 
-            BeginMode2D(camera);
+                // Draw Sumo (Start after: border + screen + border)
+                DrawTextureRec(screenSumo.texture, 
+                    (Rectangle){ 0, 0, (float)screenWidth, (float)-screenHeight }, 
+                    (Vector2){ (float)(bordersize * 2 + screenWidth), (float)bordersize }, WHITE);
+                
+                //UI and text go here.
 
-            DrawTiles(&level, texFloor, texWall, texIce, texWater);
-
-            for(int i = 0; i < level.TotalCount; i++){
-                DrawObject(&level.objects[i]);
-            }
-            EndMode2D();
-
-            //UI and text go here.
-            if(state == STATE_WIN) DrawText("YOU WIN", 80, gameViewHeight/2-20,30, RED);
-            
-            //taskbar
-            DrawRectangle(0, gameViewHeight, WINDOW_WIDTH, taskbarHeight, WHITE);
+                //win screen
+                if(state == STATE_WIN) DrawText("YOU WIN", 80, gameViewHeight/2-20,30, RED);
+                
+                //taskbar
+                DrawRectangle(0, gameViewHeight, WINDOW_WIDTH, taskbarHeight, WHITE);
 
 
             EndDrawing();
