@@ -1,6 +1,29 @@
 #include "game.h"
 
-const TileType ALL_TILES[LEVEL_COUNT][MAP_HEIGHT][MAP_WIDTH] = {
+const Dimensions ALL_DIMENSIONS[LEVEL_COUNT] = {
+    // level 0
+    {20,20},
+    //level 1
+    {20,20},
+    //level 2
+    {20,20},
+    //level 3
+    {20,20},
+    //level 4
+    {20,20},
+    //level 5
+    {20,20},
+    //level 6
+    {20,20},
+    //level 7
+    {20,20},
+    //level 8
+    {20,20},
+    //level 9
+    {20,20}
+};
+
+const TileType ALL_TILES[LEVEL_COUNT][MAX_HEIGHT][MAX_WIDTH] = {
     {//level 0
         {1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1},
         {1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1},
@@ -232,7 +255,7 @@ const TileType ALL_TILES[LEVEL_COUNT][MAP_HEIGHT][MAP_WIDTH] = {
     }
 };
 
-const ObjectType ALL_OBJECTS[LEVEL_COUNT][MAP_HEIGHT][MAP_WIDTH] = {
+const ObjectType ALL_OBJECTS[LEVEL_COUNT][MAX_HEIGHT][MAX_WIDTH] = {
     {//level 0
         {0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0},
         {0,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0},

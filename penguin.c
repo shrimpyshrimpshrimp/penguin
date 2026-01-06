@@ -15,6 +15,9 @@ void LoadLevel(Level *lvl,int idx,Texture2D texPenguin[5],
     lvl->currentLevelIndex = idx;
 
     //copy the initial level settings to my current level
+    lvl->MAP_WIDTH = ALL_DIMENSIONS[idx].width;
+    lvl->MAP_HEIGHT = ALL_DIMENSIONS[idx].height;
+
     memcpy(lvl->tileMap, ALL_TILES[idx], sizeof(lvl->tileMap));
     memcpy(lvl->objectMap, ALL_OBJECTS[idx], sizeof(lvl->objectMap));
 
@@ -24,8 +27,8 @@ void LoadLevel(Level *lvl,int idx,Texture2D texPenguin[5],
 
     //object counter
     int ROCK_COUNT = 0, SUSHI_COUNT = 0, SNOW_COUNT = 0;
-    for (int y = 0; y < MAP_HEIGHT; y++) {
-        for (int x = 0; x < MAP_WIDTH; x++) {
+    for (int y = 0; y < lvl->MAP_HEIGHT; y++) {
+        for (int x = 0; x < lvl->MAP_WIDTH; x++) {
             if (lvl->objectMap[y][x] == OBJECT_ROCK)  ROCK_COUNT++;
             if (lvl->objectMap[y][x] == OBJECT_SUSHI) SUSHI_COUNT++;
             if (lvl->objectMap[y][x] == OBJECT_SNOW) SNOW_COUNT++;
@@ -44,8 +47,8 @@ void LoadLevel(Level *lvl,int idx,Texture2D texPenguin[5],
     lvl->objects = malloc(sizeof(Object) * TOTAL_COUNT);
     int ROCK_INDEX = 2, SNOW_INDEX = ROCK_COUNT + 2, SUSHI_INDEX = SNOW_INDEX + SNOW_COUNT;
 
-    for (int y = 0; y < MAP_HEIGHT; y++){
-        for (int x = 0; x < MAP_WIDTH; x++){
+    for (int y = 0; y < lvl->MAP_HEIGHT; y++){
+        for (int x = 0; x < lvl->MAP_WIDTH; x++){
             if(lvl->objectMap[y][x] == OBJECT_PENGUIN){
                 lvl->objects[0] = (Object){
                     .gridX = x, 
@@ -156,8 +159,8 @@ void RestartLevel(Level *lvl, Texture2D texPenguin[5],
 
 void DrawTiles(Level *lvl, Texture2D texFloor, Texture2D texWall, Texture2D texIce, Texture2D texWater){
 
-    for (int y = 0; y < MAP_HEIGHT; y++){
-        for (int x = 0; x < MAP_WIDTH; x++){
+    for (int y = 0; y < lvl->MAP_HEIGHT; y++){
+        for (int x = 0; x < lvl->MAP_WIDTH; x++){
 
             Vector2 pos = { (float)x * TILE_SIZE, (float)y * TILE_SIZE };
 
@@ -200,7 +203,7 @@ Object* GetObjectAt(Level *lvl, int x, int y) {
 
 int isWalkable(Level *lvl, int x, int y, Object *p) {
     //boundary
-    if (x < 0 || x >= MAP_WIDTH || y < 0 || y >= MAP_HEIGHT) return 0;
+    if (x < 0 || x >= lvl->MAP_WIDTH || y < 0 || y >= lvl->MAP_HEIGHT) return 0;
     //other object
     if(lvl->objectMap[y][x] != OBJECT_EMPTY) return 0;
     //wall(penguin can dive under wall)
@@ -217,7 +220,7 @@ int isWalkable(Level *lvl, int x, int y, Object *p) {
 }
 
 int isSlipping(Level *lvl, Object *p){
-    if (p->gridX < 0 || p->gridX >= MAP_WIDTH || p->gridY < 0 || p->gridY >= MAP_HEIGHT) return 0;
+    if (p->gridX < 0 || p->gridX >= lvl->MAP_WIDTH || p->gridY < 0 || p->gridY >= lvl->MAP_HEIGHT) return 0;
 
     return (p->type == OBJECT_SUMO || p->type == OBJECT_ROCK) && lvl->tileMap[p->gridY][p->gridX] == TILE_ICE;
 }
@@ -226,7 +229,7 @@ int CanPush(Level *lvl, int currentX, int currentY, Vector2 dir, int *EndRockX, 
     int nextX = currentX + (int)dir.x;
     int nextY = currentY + (int)dir.y;
 
-    if (nextX < 0 || nextX >= MAP_WIDTH || nextY < 0 || nextY >= MAP_HEIGHT) {
+    if (nextX < 0 || nextX >= lvl->MAP_WIDTH || nextY < 0 || nextY >= lvl->MAP_HEIGHT) {
         return 0; // Can't push off the edge of the world
     }
 
@@ -466,7 +469,8 @@ int main(void)
     InitWindow(WINDOW_WIDTH, WINDOW_HEIGHT, "Penguin");
     SetTargetFPS(60);
 
-    //load textures
+    //load colors and textures
+    Color AONIGREEN = {79, 85, 43, 255};
     Texture2D texFloor = LoadTexture("assets/floor.png");
     Texture2D texWall  = LoadTexture("assets/wall.png");
     Texture2D texIce   = LoadTexture("assets/ice.png");
@@ -616,7 +620,7 @@ int main(void)
             EndTextureMode();
 
             BeginDrawing();
-                ClearBackground(DARKGRAY);
+                ClearBackground(AONIGREEN);
         
                 // Draw Penguin (Start after the first border)
                 DrawTextureRec(screenPenguin.texture, 
@@ -634,7 +638,7 @@ int main(void)
                 if(state == STATE_WIN) DrawText("YOU WIN", 80, gameViewHeight/2-20,30, RED);
                 
                 //taskbar
-                DrawRectangle(0, gameViewHeight, WINDOW_WIDTH, taskbarHeight, WHITE);
+                // DrawRectangle(0, gameViewHeight, WINDOW_WIDTH, taskbarHeight, WHITE);
 
 
             EndDrawing();

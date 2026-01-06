@@ -6,10 +6,10 @@
 #define WINDOW_WIDTH 670 //320*2+10*3
 #define WINDOW_HEIGHT 404 //320+10*2+64
 #define TILE_SIZE 32
-#define MAP_WIDTH 20
-#define MAP_HEIGHT 20
 #define taskbarHeight 64
 #define LEVEL_COUNT 10
+#define MAX_HEIGHT 20
+#define MAX_WIDTH 20
 
 typedef enum {
     STATE_START,
@@ -17,6 +17,11 @@ typedef enum {
     STATE_PLAYING,
     STATE_WIN
 }GameState;
+
+typedef struct {
+    int width;
+    int height;
+}Dimensions;
 
 typedef enum {
     TILE_FLOOR = 0,
@@ -69,8 +74,11 @@ typedef struct Object {
 typedef struct {
     int currentLevelIndex;
 
-    TileType   tileMap[MAP_HEIGHT][MAP_WIDTH];
-    ObjectType objectMap[MAP_HEIGHT][MAP_WIDTH];
+    int MAP_WIDTH;
+    int MAP_HEIGHT;
+
+    TileType   tileMap[MAX_HEIGHT][MAX_WIDTH];
+    ObjectType objectMap[MAX_HEIGHT][MAX_WIDTH];
 
     Object *objects;
     int RockCount, SushiCount, SnowCount, TotalCount;
@@ -79,7 +87,7 @@ typedef struct {
 
 } Level;
 
-
-extern const TileType ALL_TILES[LEVEL_COUNT][MAP_HEIGHT][MAP_WIDTH];
-extern const ObjectType ALL_OBJECTS[LEVEL_COUNT][MAP_HEIGHT][MAP_WIDTH];
+extern const Dimensions ALL_DIMENSIONS[LEVEL_COUNT];
+extern const TileType ALL_TILES[LEVEL_COUNT][MAX_HEIGHT][MAX_WIDTH];
+extern const ObjectType ALL_OBJECTS[LEVEL_COUNT][MAX_HEIGHT][MAX_WIDTH];
 #endif
