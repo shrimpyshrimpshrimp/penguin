@@ -13,10 +13,17 @@
 
 typedef enum {
     STATE_START,
-    STATE_HOME,
+    STATE_HOME_1,
+    STATE_HOME_2,
     STATE_PLAYING,
     STATE_WIN
 }GameState;
+
+typedef struct {
+    Rectangle bounds;
+    Texture2D texture;
+    int isHovering;
+} Button;
 
 typedef struct {
     int width;

@@ -4,8 +4,22 @@
 #include <raylib.h>
 #include "game.h"
 
-void DrawStartButton(){
-    return;
+int UpdateButton(Button *btn){
+    Vector2 mousePos = GetMousePosition();
+    btn->isHovering = CheckCollisionPointRec(mousePos, btn->bounds);
+
+    if(btn->isHovering && IsMouseButtonPressed(MOUSE_LEFT_BUTTON)){
+        return 1;
+    }
+    return 0;
+}
+
+void DrawButton(Button btn){
+    Color tint = btn.isHovering ? GRAY : WHITE; // Visual feedback
+        
+    DrawTexturePro(btn.texture, 
+                  (Rectangle){ 0, 0, (float)btn.texture.width, (float)btn.texture.height },
+                  btn.bounds, (Vector2){ 0, 0 }, 0.0f, tint);
 }
 
 void LoadLevel(Level *lvl,int idx,Texture2D texPenguin[5],
@@ -180,16 +194,36 @@ void DrawObject(Object *p){
     else if(p->type != OBJECT_EMPTY) DrawTextureV(p->sprites[DIR_DOWN][0], p->visualPos, WHITE);
 }
 
-void ClampCamera(Camera2D *cam, Vector2 targetPos, int mapW, int mapH, int viewW, int viewH) {
+void ClampCamera(Camera2D *cam, Vector2 targetPos, int mapW_tiles, int mapH_tiles, int viewW, int viewH) {
+    // Convert tile dimensions to pixels
+    float mapW = (float)mapW_tiles * TILE_SIZE;
+    float mapH = (float)mapH_tiles * TILE_SIZE;
+
     cam->target = targetPos;
-    
-    // Left/Top
-    if (cam->target.x < viewW/2.0f) cam->target.x = viewW/2.0f;
-    if (cam->target.y < viewH/2.0f) cam->target.y = viewH/2.0f;
-    
-    // Right/Bottom
-    if (cam->target.x > mapW - viewW/2.0f) cam->target.x = mapW - viewW/2.0f;
-    if (cam->target.y > mapH - viewH/2.0f) cam->target.y = mapH - viewH/2.0f;
+
+    // --- Horizontal Clamping/Centering ---
+    if (mapW <= viewW) {
+        // Map is smaller than screen: Force camera to the middle of the map
+        cam->target.x = mapW / 2.0f;
+        cam->offset.x = viewW / 2.0f;
+    } else {
+        // Map is larger than screen: Standard clamping
+        cam->offset.x = viewW / 2.0f;
+        if (cam->target.x < viewW / 2.0f) cam->target.x = viewW / 2.0f;
+        if (cam->target.x > mapW - viewW / 2.0f) cam->target.x = mapW - viewW / 2.0f;
+    }
+
+    // --- Vertical Clamping/Centering ---
+    if (mapH <= viewH) {
+        // Map is shorter than screen: Force camera to the middle of the map
+        cam->target.y = mapH / 2.0f;
+        cam->offset.y = viewH / 2.0f;
+    } else {
+        // Map is taller than screen: Standard clamping
+        cam->offset.y = viewH / 2.0f;
+        if (cam->target.y < viewH / 2.0f) cam->target.y = viewH / 2.0f;
+        if (cam->target.y > mapH - viewH / 2.0f) cam->target.y = mapH - viewH / 2.0f;
+    }
 }
 
 Object* GetObjectAt(Level *lvl, int x, int y) {
@@ -469,6 +503,98 @@ int main(void)
     InitWindow(WINDOW_WIDTH, WINDOW_HEIGHT, "Penguin");
     SetTargetFPS(60);
 
+    //each button
+
+    Button StartButton = {
+        .bounds = {271, 170, 128, 64},
+        .texture = LoadTexture("assets/start.png"),
+        .isHovering = 0
+    };
+
+    Button HomeButton = {
+        .bounds = {542, 340, 48, 48},
+        .texture = LoadTexture("assets/home.png"),
+        .isHovering = 0
+    };
+
+    Button RestartButton = {
+        .bounds = {600, 332, 64, 64},
+        .texture = LoadTexture("assets/restart.png"),
+        .isHovering = 0
+    };
+
+    Button LeftArrow = {
+        .bounds = {73, 320, 64,64},
+        .texture = LoadTexture("assets/leftarrow.png"),
+        .isHovering = 0
+    };
+
+    Button RightArrow = {
+        .bounds = {533, 320, 64,64},
+        .texture = LoadTexture("assets/rightarrow.png"),
+        .isHovering = 0
+    };
+
+    Button Level0Button = {
+        .bounds = {73, 64, 128,64},
+        .texture = LoadTexture("assets/Level0.png"),
+        .isHovering = 0
+    };
+
+    Button Level1Button = {
+        .bounds = {271, 64, 128,64},
+        .texture = LoadTexture("assets/Level1.png"),
+        .isHovering = 0
+    };
+
+    Button Level2Button = {
+        .bounds = {469, 64, 128,64},
+        .texture = LoadTexture("assets/Level2.png"),
+        .isHovering = 0
+    };
+
+    Button Level3Button = {
+        .bounds = {73, 192, 128,64},
+        .texture = LoadTexture("assets/Level3.png"),
+        .isHovering = 0
+    };
+
+    Button Level4Button = {
+        .bounds = {271, 192, 128,64},
+        .texture = LoadTexture("assets/Level4.png"),
+        .isHovering = 0
+    };
+
+    Button Level5Button = {
+        .bounds = {469, 192, 128,64},
+        .texture = LoadTexture("assets/Level5.png"),
+        .isHovering = 0
+    };
+
+    Button Level6Button = {
+        .bounds = {73, 64, 128,64},
+        .texture = LoadTexture("assets/Level6.png"),
+        .isHovering = 0
+    };
+
+    Button Level7Button = {
+        .bounds = {271, 64, 128,64},
+        .texture = LoadTexture("assets/Level7.png"),
+        .isHovering = 0
+    };
+
+    Button Level8Button = {
+        .bounds = {469, 64, 128,64},
+        .texture = LoadTexture("assets/Level8.png"),
+        .isHovering = 0
+    };
+
+    Button Level9Button = {
+        .bounds = {73, 192, 128,64},
+        .texture = LoadTexture("assets/Level9.png"),
+        .isHovering = 0
+    };
+
     //load colors and textures
     Color AONIGREEN = {79, 85, 43, 255};
     Texture2D texFloor = LoadTexture("assets/floor.png");
@@ -532,26 +658,80 @@ int main(void)
         //logic phase
         switch (state){
             case STATE_START:{
-                if (IsKeyPressed(KEY_ENTER)) {
-                    state = STATE_HOME;
+                if (IsKeyPressed(KEY_ENTER) || UpdateButton(&StartButton)) {
+                    state = STATE_HOME_1;
                 }
             } break;
 
-            case STATE_HOME:{
-                if (IsKeyPressed(KEY_ENTER)) {
+            case STATE_HOME_1:{
+                if (IsKeyPressed(KEY_LEFT) || UpdateButton(&LeftArrow)) {
+                    state = STATE_HOME_2;
+                }
+                if (IsKeyPressed(KEY_RIGHT) || UpdateButton(&RightArrow)) {
+                    state = STATE_HOME_2;
+                }
+
+                if (UpdateButton(&Level0Button)) {
                     LoadLevel(&level, 0, texPenguin, texSumo, texRock, texSushi, texSnow);
+                    state = STATE_PLAYING;
+                }
+                if (UpdateButton(&Level1Button)) {
+                    LoadLevel(&level, 1, texPenguin, texSumo, texRock, texSushi, texSnow);
+                    state = STATE_PLAYING;
+                }
+                if (UpdateButton(&Level2Button)) {
+                    LoadLevel(&level, 2, texPenguin, texSumo, texRock, texSushi, texSnow);
+                    state = STATE_PLAYING;
+                }
+                if (UpdateButton(&Level3Button)) {
+                    LoadLevel(&level, 3, texPenguin, texSumo, texRock, texSushi, texSnow);
+                    state = STATE_PLAYING;
+                }
+                if (UpdateButton(&Level4Button)) {
+                    LoadLevel(&level, 4, texPenguin, texSumo, texRock, texSushi, texSnow);
+                    state = STATE_PLAYING;
+                }
+                if (UpdateButton(&Level5Button)) {
+                    LoadLevel(&level, 5, texPenguin, texSumo, texRock, texSushi, texSnow);
                     state = STATE_PLAYING;
                 }
             } break;
 
+            case STATE_HOME_2:{
+                if (IsKeyPressed(KEY_LEFT) || UpdateButton(&LeftArrow)) {
+                    state = STATE_HOME_1;
+                }
+                if (IsKeyPressed(KEY_RIGHT) || UpdateButton(&RightArrow)) {
+                    state = STATE_HOME_1;
+                }
+
+                if (UpdateButton(&Level6Button)) {
+                    LoadLevel(&level, 6, texPenguin, texSumo, texRock, texSushi, texSnow);
+                    state = STATE_PLAYING;
+                }
+                if (UpdateButton(&Level7Button)) {
+                    LoadLevel(&level, 7, texPenguin, texSumo, texRock, texSushi, texSnow);
+                    state = STATE_PLAYING;
+                }
+                if (UpdateButton(&Level8Button)) {
+                    LoadLevel(&level, 8, texPenguin, texSumo, texRock, texSushi, texSnow);
+                    state = STATE_PLAYING;
+                }
+                if (UpdateButton(&Level9Button)) {
+                    LoadLevel(&level, 9, texPenguin, texSumo, texRock, texSushi, texSnow);
+                    state = STATE_PLAYING;
+                }
+            }break;
+
             case STATE_PLAYING:{
                 //taskbar logic
-                if(IsKeyPressed(KEY_R)){
+                if(IsKeyPressed(KEY_R) || UpdateButton(&RestartButton)){
                     RestartLevel(&level, texPenguin, texSumo, texRock, texSushi, texSnow);
                 }
-                if (IsKeyPressed(KEY_ENTER)) {
+                if (IsKeyPressed(KEY_H) || UpdateButton(&HomeButton)) {
                     UnloadLevel(&level);
-                    state = STATE_HOME;
+                    state = STATE_HOME_1;
+                    break;
                 }
 
                 //check win
@@ -568,22 +748,20 @@ int main(void)
                     UpdateObject(&level, &level.objects[i]);
                 }
 
-                // --- Camera Clamp for Penguin ---
-                int maxPixelWidth = screenWidth * TILE_SIZE;
-                int maxPixelHeight = screenHeight * TILE_SIZE;
-                ClampCamera(&camPenguin, level.objects[0].visualPos, maxPixelWidth, maxPixelHeight, screenWidth, screenHeight);
-                ClampCamera(&camSumo, level.objects[1].visualPos, maxPixelWidth, maxPixelHeight, screenWidth, screenHeight);
+                // --- Camera Clamp ---
+                ClampCamera(&camPenguin, level.objects[0].visualPos, level.MAP_WIDTH, level.MAP_HEIGHT, screenWidth, screenHeight);
+                ClampCamera(&camSumo, level.objects[1].visualPos, level.MAP_WIDTH, level.MAP_HEIGHT, screenWidth, screenHeight);
             } break;
 
             case STATE_WIN:{
                 //taskbar logic
-                if(IsKeyPressed(KEY_R)){
+                if(IsKeyPressed(KEY_R) || UpdateButton(&RestartButton)){
                     RestartLevel(&level,texPenguin, texSumo, texRock, texSushi, texSnow);
                     state = STATE_PLAYING;
                 }
-                if (IsKeyPressed(KEY_ENTER)) {
+                if (IsKeyPressed(KEY_H) || UpdateButton(&HomeButton)) {
                     UnloadLevel(&level);
-                    state = STATE_HOME;
+                    state = STATE_HOME_1;
                 }
             } break;
         }
@@ -591,13 +769,39 @@ int main(void)
         //drawing phase
         if(state == STATE_START){
             BeginDrawing();
-            ClearBackground(WHITE);
+            ClearBackground(AONIGREEN);
+
+            DrawButton(StartButton);
 
             EndDrawing();
         }
-        else if (state == STATE_HOME){
+        else if (state == STATE_HOME_1){
             BeginDrawing();
-            ClearBackground(BLACK);
+            ClearBackground(AONIGREEN);
+
+            DrawButton(LeftArrow);
+            DrawButton(RightArrow);
+
+            DrawButton(Level0Button);
+            DrawButton(Level1Button);
+            DrawButton(Level2Button);
+            DrawButton(Level3Button);
+            DrawButton(Level4Button);
+            DrawButton(Level5Button);
+
+            EndDrawing();
+        }
+        else if (state == STATE_HOME_2){
+            BeginDrawing();
+            ClearBackground(AONIGREEN);
+
+            DrawButton(LeftArrow);
+            DrawButton(RightArrow);
+
+            DrawButton(Level6Button);
+            DrawButton(Level7Button);
+            DrawButton(Level8Button);
+            DrawButton(Level9Button);
 
             EndDrawing();
         }
@@ -639,7 +843,8 @@ int main(void)
                 
                 //taskbar
                 // DrawRectangle(0, gameViewHeight, WINDOW_WIDTH, taskbarHeight, WHITE);
-
+                DrawButton(HomeButton);
+                DrawButton(RestartButton);
 
             EndDrawing();
         }
