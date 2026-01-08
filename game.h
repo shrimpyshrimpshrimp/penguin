@@ -8,8 +8,8 @@
 #define TILE_SIZE 32
 #define taskbarHeight 64
 #define LEVEL_COUNT 10
-#define MAX_HEIGHT 20
-#define MAX_WIDTH 20
+#define MAX_HEIGHT 50
+#define MAX_WIDTH 50
 
 typedef enum {
     STATE_START,
