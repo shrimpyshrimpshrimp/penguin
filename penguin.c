@@ -625,6 +625,10 @@ int main(void)
     };
     Texture2D texSnow = LoadTexture("assets/snow.png");
 
+    Texture2D texlogo1 = LoadTexture("assets/player1logo.png");
+    Texture2D texlogo2 = LoadTexture("assets/player2logo.png");
+    Texture2D texwin = LoadTexture("assets/win.png");
+
     //current level. where we actually play
     Level level = {0};  
     level.currentLevelIndex = 0;
@@ -839,10 +843,14 @@ int main(void)
                 //UI and text go here.
 
                 //win screen
-                if(state == STATE_WIN) DrawText("YOU WIN", 80, gameViewHeight/2-20,30, RED);
+                if(state == STATE_WIN){
+                    DrawTexture(texwin, 20,10, WHITE);
+                    DrawTexture(texwin, 360,10, WHITE);
+                }
                 
                 //taskbar
-                // DrawRectangle(0, gameViewHeight, WINDOW_WIDTH, taskbarHeight, WHITE);
+                DrawTexture(texlogo1, 0, 315, WHITE);
+                DrawTexture(texlogo2, 330, 315, WHITE);
                 DrawButton(HomeButton);
                 DrawButton(RestartButton);
 
