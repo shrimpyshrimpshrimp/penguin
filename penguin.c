@@ -390,24 +390,31 @@ void HandleInput(Level *lvl, Object *p) {
             }
 
             if(p->type != OBJECT_ROCK && lvl->objectMap[targetY][targetX] == OBJECT_SUSHI){
-                (lvl->win)++;
+                
+                if(lvl->tileMap[p->gridY][p->gridX] != TILE_WALL){
+                    if(lvl->tileMap[p->gridY][p->gridX] == TILE_WATER){
+                        p->isDiving = 0;
+                    }
 
-                Object *targetSushi = GetObjectAt(lvl, targetX, targetY);
-                targetSushi->type = OBJECT_EMPTY;
+                    (lvl->win)++;
 
-                //update objectMap
-                lvl->objectMap[p->gridY][p->gridX] = OBJECT_EMPTY;
-                lvl->objectMap[targetY][targetX] = p->type;
+                    Object *targetSushi = GetObjectAt(lvl, targetX, targetY);
+                    targetSushi->type = OBJECT_EMPTY;
 
-                //proceed with the actual moving
-                p->moveDir = dir;
-                p->moveProgress = 0.0f;
-                p->isMoving = 1;
+                    //update objectMap
+                    lvl->objectMap[p->gridY][p->gridX] = OBJECT_EMPTY;
+                    lvl->objectMap[targetY][targetX] = p->type;
+
+                    //proceed with the actual moving
+                    p->moveDir = dir;
+                    p->moveProgress = 0.0f;
+                    p->isMoving = 1;
+                }
             }
 
             if(p->type == OBJECT_PENGUIN && lvl->objectMap[targetY][targetX] == OBJECT_SNOW){
                 
-                if(lvl->tileMap[p->gridY][p->gridX] != TILE_WATER){
+                if((lvl->tileMap[p->gridY][p->gridX] != TILE_WATER) && (lvl->tileMap[p->gridY][p->gridX] != TILE_WALL)){
                     Object *targetSnow = GetObjectAt(lvl, targetX, targetY);
                     targetSnow->type = OBJECT_EMPTY;
 
